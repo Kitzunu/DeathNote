@@ -1,2 +1,85 @@
 # DeathNote
 
+A World of Warcraft addon for **WoW Forever** that remembers who killed you in the open world, warns you when they are near, and crosses them out once you get your revenge.
+
+## Install
+
+1. Download the repository (**Code > Download ZIP**) or clone it.
+2. Put it in `World of Warcraft\_forever_\Interface\AddOns\`. The folder must be named exactly `DeathNote`, so rename it if it is called something like `DeathNote-master`.
+3. Restart the game and tick **DeathNote** under AddOns on the character screen.
+4. Turn on enemy nameplates (default key: `V`). Without them you are only warned about players you target, focus or mouse over.
+
+Open the window with the minimap button or `/dn`.
+
+## Features
+
+### The Death Note
+- Writes down everyone who kills you in the open world: first and last name, level, number of kills, last kill date and zone.
+- Marks **gankers**: players who kill you 3 times in one day, or who are 5 or more levels above you. Both limits can be changed.
+- Warns you in chat and puts a skull over their head when someone from the note is nearby.
+- Crosses a name out when you kill them, or when your group does in the open world, with an on-screen banner and a sound.
+- **Titles:** killers rise from Nuisance (2 kills) to Menace (4), Nemesis (6) and Archenemy (10).
+- **Last words:** write your own note on a killer. You see it the next time they are near.
+
+### Rivalries and statistics
+- **Statistics:** kills and deaths per player, with open world and battlegrounds/arenas counted separately.
+- **Rivalry card:** click a player in the window to see the score between you, where and with what they usually kill you, and how often you crossed them out.
+- **Avenged:** every name you crossed out, when, and how long revenge took.
+- **Kill streaks:** announced at 3, 5, 7 and 10 kills without dying, then every 5. Killing someone who killed you 3 or more times in a row is a **Shutdown**.
+- **NPCs:** deaths per creature and per instance, with awards for the worst of them.
+
+### Friends and bounties
+Link with friends who also use DeathNote. Both sides have to agree.
+
+- **Bounties:** when a linked friend is ganked, you are told, and the killer goes into your DeathNote with a bounty. Kill them and your friend hears about it.
+- **Shared sightings:** when a linked friend sees someone from your DeathNote, you are told where.
+- **Most wanted:** the player hunted by the most of you gets a golden skull.
+- **Leaderboard:** who avenged the most friends this week is the **Top Bounty Hunter**. Weeks start on Monday (UTC).
+
+To link, target your friend and click **Link target** in the Friends tab, or type `/dn link First Last`.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/dn` | Open or close the window |
+| `/dn add` | Add your target by hand |
+| `/dn remove First Last` | Remove a name by hand |
+| `/dn note Text` | Set last words for your target, or for whoever killed you last. No text removes them |
+| `/dn link First Last` | Ask a friend to link. Without a name: your target |
+| `/dn unlink First Last` | Stop sharing with a friend |
+| `/dn gankkills N` | Kills in one day that count as ganking (default 3) |
+| `/dn ganklevels N` | Levels above you that count as ganking (default 5) |
+| `/dn minimap` | Show or hide the minimap button |
+| `/dn sound` | Turn the revenge sound on or off |
+| `/dn recap` | Print the raw data of your last death, for bug reports |
+| `/dn help` | List the commands |
+
+## What linked friends can see
+
+Linking shares the following with that friend, and nobody else:
+
+- the player IDs of up to 100 people in your DeathNote, so your friend's addon can recognise them
+- your ganks: the killer, their level, the zone and the time
+- your zone and map position at the moment you see someone your friend is hunting
+- how many bounties you have claimed
+
+`/dn unlink First Last` stops it.
+
+## Good to know
+
+- **The skull is only visible to you.** The game does not let addons set real raid markers.
+- **Only your own killing blows** count in Statistics, streaks and the leaderboard.
+- **Indirect deaths:** if a pet, a fall or your own spell finishes you, the player who did the most damage to you gets the blame.
+- **Hidden names:** the game can hide names in battlegrounds, arenas and dungeons. DeathNote tries again afterwards. Battleground and arena kills or deaths that stay hidden are counted as "Names hidden by the game".
+- **Offline friends:** gank news waits up to 7 days and is delivered when you are both online.
+- **Per character:** records and links belong to one character.
+- **Trial accounts** cannot send addon messages, so linking does not work for them.
+
+## Reporting a problem
+
+Open an issue with the error text and what you were doing. If a death was recorded wrongly, type `/dn recap` right after it and include what it prints.
+
+## License
+
+[MIT](LICENSE)
