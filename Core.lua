@@ -93,6 +93,7 @@ local function GetStats(who)
     local rec = ns.GetRecord(ns.db.stats, who)
     rec.worldKills, rec.worldDeaths = rec.worldKills or 0, rec.worldDeaths or 0
     rec.pvpKills, rec.pvpDeaths = rec.pvpKills or 0, rec.pvpDeaths or 0
+    rec.worldAssists, rec.pvpAssists = rec.worldAssists or 0, rec.pvpAssists or 0
     return rec
 end
 
@@ -143,7 +144,7 @@ local function RecordPlayerDeath(who, death)
     if death.spell then stats.spells[death.spell] = (stats.spells[death.spell] or 0) + 1 end
     if death.ctx == "pvp" then
         stats.pvpDeaths = stats.pvpDeaths + 1
-        ns.Print(("%s killed you in %s. BG/arena record: %d kills, %d deaths."):format(
+        ns.Say("Deaths", ("%s killed you in %s. BG/arena record: %d kills, %d deaths."):format(
             ns.Describe(stats), death.zone, stats.pvpKills, stats.pvpDeaths))
         return ns.Changed()
     end
@@ -158,18 +159,18 @@ local function RecordPlayerDeath(who, death)
     rec.lastKill = death.time
     rec.firstKill = rec.firstKill or death.time
     rec.zone = death.zone
-    if rec.dayKills >= ns.db.gankKills then
+    if rec.dayKills >= ns.opt.gankKills then
         rec.campKills = math.max(rec.campKills or 0, rec.dayKills)
     end
     -- Level -1 means the game only shows a skull: at least 10 levels above you.
     if who.level and who.level < 0 then
         rec.levelGap = -1
-    elseif who.level and death.myLevel and who.level - death.myLevel >= ns.db.gankLevels then
+    elseif who.level and death.myLevel and who.level - death.myLevel >= ns.opt.gankLevels then
         rec.levelGap = who.level - death.myLevel
     end
 
     local gank = ns.GankText(rec)
-    ns.Print(("%s (level %s) killed you in %s and %s. Kills: %d.%s"):format(
+    ns.Say("Deaths", ("%s (level %s) killed you in %s and %s. Kills: %d.%s"):format(
         ns.Describe(rec), ns.LevelText(rec.level), death.zone,
         isNew and "was written into the DeathNote" or "had their record updated",
         rec.kills, gank and (" |cffff4040GANKER: " .. gank .. "|r") or ""))
@@ -186,7 +187,7 @@ local function RecordCreatureDeath(name, death)
     rec.deaths = rec.deaths + 1
     rec.last = death.time
     rec.zone = death.zone
-    ns.Print(("%s killed you in %s. Deaths to it: %d."):format(name, death.zone, rec.deaths))
+    ns.Say("NPCs", ("%s killed you in %s. Deaths to it: %d."):format(name, death.zone, rec.deaths))
     ns.AnnounceAward(name, rec.deaths, ns.CreatureAward(rec.deaths))
     ns.Changed()
 end
@@ -196,29 +197,38 @@ local function RecordInstanceDeath(death)
     ns.db.instances[death.zone] = rec
     rec.deaths = rec.deaths + 1
     rec.last = death.time
-    ns.Print(("Deaths in %s: %d."):format(death.zone, rec.deaths))
+    ns.Say("NPCs", ("Deaths in %s: %d."):format(death.zone, rec.deaths))
     ns.AnnounceAward(death.zone, rec.deaths, ns.InstanceAward(rec.deaths))
     ns.Changed()
 end
 
 local MAX_AVENGED = 500
 
--- credit: "me", "group", or nil when a linked friend did it.
-function ns.Strike(guid, name, killer, credit)
-    local key = ns.FindKey(ns.db.note, guid, name)
-    if not key then return end
-    local rec = ns.db.note[key]
-    ns.db.note[key] = nil
-    ns.Print(("|cff40ff40%s was killed by %s and is struck from the DeathNote.|r"):format(
-        rec.name or "Unknown player", killer))
-    table.insert(ns.db.avenged, 1, {
+function ns.AddAvenged(db, rec, key, killer)
+    table.insert(db.avenged, 1, {
         key = key, name = rec.name, class = rec.class, level = rec.level, kills = rec.kills or 0,
         since = ns.HuntedSince(rec), time = time(), by = killer, zone = Clean(GetRealZoneText()),
         bounty = ns.BountyText(rec),
     })
-    ns.db.avenged[MAX_AVENGED + 1] = nil
-    ns.WatchRemoved(key)
-    ns.ShareStruck(rec, key, credit, killer)
+    db.avenged[MAX_AVENGED + 1] = nil
+end
+
+-- Someone was killed: cross them out, here and for your other characters.
+-- credit: "me", "group", or nil when a linked friend did it.
+function ns.Strike(guid, name, killer, credit)
+    local key = ns.FindKey(ns.db.note, guid, name)
+    local rec = key and ns.db.note[key]
+    if rec then
+        ns.db.note[key] = nil
+        ns.Say("Kills", ("|cff40ff40%s was killed by %s and is struck from the DeathNote.|r"):format(
+            rec.name or "Unknown player", killer))
+        ns.AddAvenged(ns.db, rec, key, killer)
+        ns.WatchRemoved(key)
+        ns.ShareStruck(rec, key, credit, killer)
+    end
+    local forAlt = ns.StrikeForAlts(guid, name)
+    rec = rec or forAlt
+    if not rec then return end
     ns.ShowRevenge(rec.name or "Unknown player")
     ns.Changed()
 end
@@ -310,6 +320,15 @@ local function FindKiller(events, ctx)
     if kind == "hidden" then return "hidden" end
     if kind == "pet" then
         local owner = ns.FindPetOwner(Clean(hit.sourceGUID))
+        if not owner then
+            local name = ns.OwnerName(Clean(hit.sourceGUID))
+            if name then
+                local guid = ns.seenGUID[name]
+                owner = guid and ns.Identify(guid) or {}
+                owner.guid, owner.name = guid, name
+                owner.level = owner.level or (guid and ns.seenLevel[guid])
+            end
+        end
         if owner then return "player", owner, hit end
     end
     -- A pet, a fall or your own spell finished you: blame the player who hurt you most.
@@ -338,9 +357,9 @@ local function Apply(kind, killer, death)
         RecordCreatureDeath(killer, death)
     elseif death.ctx == "pvp" then
         CountUnidentified("deaths")
-        ns.Print("You died, but the game did not say who killed you.")
+        ns.Say("Deaths", "You died, but the game did not say who killed you.")
     elseif death.ctx == "world" and kind ~= "environment" and kind ~= "self" then
-        ns.Print(killer and ("You were killed by %s, but its owner is unknown."):format(killer)
+        ns.Say("Deaths", killer and ("You were killed by %s, but its owner is unknown."):format(killer)
             or "You died, but the game did not say who killed you.")
     end
 end
@@ -430,7 +449,8 @@ local function OnPartyKill(attacker, target)
 
     attacker = Clean(attacker)
     local mine = not IsInGroup()
-        or (attacker and (attacker == UnitGUID("player") or attacker == Clean(UnitGUID("pet"))))
+        or (attacker and (attacker == UnitGUID("player") or attacker == Clean(UnitGUID("pet"))
+            or ns.IsMySummon(attacker)))
     if not mine then
         -- Out in the world, revenge by your group counts. It is not your kill in the stats.
         if ctx == "world" then ns.Strike(guid, who.name, "your group", "group") end
@@ -442,7 +462,8 @@ local function OnPartyKill(attacker, target)
     stats.last = time()
     local field = ctx == "pvp" and "pvpKills" or "worldKills"
     stats[field] = stats[field] + 1
-    ns.Print(("You killed %s. %s record: %d kills, %d deaths."):format(ns.Describe(stats),
+    ns.MarkKill(guid, stats.name)
+    ns.Say("Kills", ("You killed %s. %s record: %d kills, %d deaths."):format(ns.Describe(stats),
         ctx == "pvp" and "BG/arena" or "World", stats[field],
         ctx == "pvp" and stats.pvpDeaths or stats.worldDeaths))
     ns.OnKill(stats)
@@ -450,37 +471,32 @@ local function OnPartyKill(attacker, target)
     ns.Changed()
 end
 
+-- You helped, but the killing blow was not yours.
+function ns.RecordAssist(who)
+    local ctx = ns.Context()
+    who.level = who.level or (who.guid and ns.seenLevel[who.guid])
+    local stats = GetStats(who)
+    stats.last = time()
+    stats.unanswered = 0
+    local field = ctx == "pvp" and "pvpAssists" or "worldAssists"
+    stats[field] = stats[field] + 1
+    ns.Say("Kills", ("You helped kill %s. Assists: %d."):format(ns.Describe(stats), stats[field]))
+    if ns.opt.crossOutOnAssist then
+        ns.Strike(who.guid, stats.name, "you and others", "group")
+    end
+    ns.Changed()
+end
+
 ---------------------------------------------------------------------------
 -- Startup
 ---------------------------------------------------------------------------
 
-local function InitDB()
-    DeathNoteDB = DeathNoteDB or {}
-    local db = DeathNoteDB
-    db.note = db.note or {}
-    db.stats = db.stats or {}
-    db.creatures = db.creatures or {}
-    db.instances = db.instances or {}
-    db.unidentified = db.unidentified or { kills = 0, deaths = 0 }
-    db.links = db.links or {}
-    db.outbox = db.outbox or {}
-    db.seq = db.seq or 0
-    db.avenged = db.avenged or {}
-    db.streak, db.bestStreak = db.streak or 0, db.bestStreak or 0
-    db.claims = db.claims or { week = 0, count = 0, total = 0 }
-    db.minimapAngle = db.minimapAngle or 200
-    db.gankKills = db.gankKills or 3
-    db.gankLevels = db.gankLevels or 5
-    ns.db = db
-end
-
 local frame = CreateFrame("Frame")
-frame:RegisterEvent("ADDON_LOADED")
+-- Your name and ID are only certain to be known from here on.
+frame:RegisterEvent("PLAYER_LOGIN")
 frame:SetScript("OnEvent", function(self, event, ...)
-    if event == "ADDON_LOADED" then
-        if ... ~= "DeathNote" then return end
-        self:UnregisterEvent("ADDON_LOADED")
-        InitDB()
+    if event == "PLAYER_LOGIN" then
+        ns.InitCharacters()
         self:RegisterEvent("PLAYER_DEAD")
         self:RegisterEvent("PARTY_KILL")
         self:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -488,6 +504,8 @@ frame:SetScript("OnEvent", function(self, event, ...)
         ns.StartNearby()
         ns.StartFriends()
         ns.StartMinimap()
+        ns.StartAssists()
+        ns.StartOptions()
     elseif event == "PLAYER_DEAD" then
         OnPlayerDead()
     elseif event == "PARTY_KILL" then

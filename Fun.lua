@@ -17,7 +17,7 @@ end
 function ns.AnnouncePromotion(rec)
     for _, title in ipairs(TITLES) do
         if rec.kills == title[1] then
-            ns.Print(("%s has earned a title: |cffff8000%s|r."):format(ns.Describe(rec), title[2]))
+            ns.Say("Fun", ("%s has earned a title: |cffff8000%s|r."):format(ns.Describe(rec), title[2]))
         end
     end
 end
@@ -40,7 +40,7 @@ function ns.InstanceAward(deaths) return Award(INSTANCE_AWARDS, deaths) end
 
 function ns.AnnounceAward(name, deaths, award, isNew)
     if isNew then
-        ns.Print(("|cffff8000%s has killed you %d times and is now: %s.|r"):format(name, deaths, award))
+        ns.Say("Fun", ("|cffff8000%s has killed you %d times and is now: %s.|r"):format(name, deaths, award))
     end
 end
 
@@ -53,7 +53,7 @@ local FARMED = 3 -- kills in a row on you that make your revenge a shutdown
 
 function ns.OnKill(stats)
     if (stats.unanswered or 0) >= FARMED then
-        ns.Print(("|cffffd100Shutdown!|r %s had killed you %d times in a row."):format(
+        ns.Say("Fun", ("|cffffd100Shutdown!|r %s had killed you %d times in a row."):format(
             ns.Describe(stats), stats.unanswered))
     end
     stats.unanswered = 0
@@ -62,13 +62,13 @@ function ns.OnKill(stats)
     ns.db.bestStreak = math.max(ns.db.bestStreak, ns.db.streak)
     local name = STREAKS[ns.db.streak] or (ns.db.streak > 10 and ns.db.streak % 5 == 0 and "Beyond godlike")
     if name then
-        ns.Print(("|cffff8000%s!|r %d player kills without dying."):format(name, ns.db.streak))
+        ns.Say("Fun", ("|cffff8000%s!|r %d player kills without dying."):format(name, ns.db.streak))
     end
 end
 
 function ns.OnDeath()
     if ns.db.streak >= 3 then
-        ns.Print(("Your streak of %d kills is over. Best: %d."):format(ns.db.streak, ns.db.bestStreak))
+        ns.Say("Fun", ("Your streak of %d kills is over. Best: %d."):format(ns.db.streak, ns.db.bestStreak))
     end
     ns.db.streak = 0
 end
@@ -81,6 +81,8 @@ local HOLD, FADE = 3, 1.5
 local banner
 
 function ns.ShowRevenge(name)
+    if ns.opt.sound then PlaySound(SOUNDKIT.UI_RAID_BOSS_DEFEATED) end
+    if not ns.opt.banner then return end
     if not banner then
         banner = CreateFrame("Frame", nil, UIParent)
         banner:SetSize(800, 80)
@@ -105,12 +107,11 @@ function ns.ShowRevenge(name)
     banner:SetAlpha(1)
     banner.name:SetText(name:upper())
     banner:Show()
-    if not ns.db.muted then PlaySound(SOUNDKIT.UI_RAID_BOSS_DEFEATED) end
 end
 
 function ns.ToggleSound()
-    ns.db.muted = not ns.db.muted
-    ns.Print(ns.db.muted and "Revenge sound is off." or "Revenge sound is on.")
+    ns.opt.sound = not ns.opt.sound
+    ns.Print(ns.opt.sound and "Revenge sound is on." or "Revenge sound is off.")
 end
 
 ---------------------------------------------------------------------------
@@ -162,7 +163,7 @@ function ns.UpdateMostWanted()
         end
     end
     if best and best ~= ns.db.mostWanted then
-        ns.Print(("|cffffd100MOST WANTED:|r %s is now hunted by %d of you."):format(
+        ns.Say("Fun", ("|cffffd100MOST WANTED:|r %s is now hunted by %d of you."):format(
             ns.Describe(ns.db.note[best]), bestCount))
     end
     ns.db.mostWanted = best

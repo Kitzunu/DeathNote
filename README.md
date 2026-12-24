@@ -17,16 +17,24 @@ Open the window with the minimap button or `/dn`.
 - Writes down everyone who kills you in the open world: first and last name, level, number of kills, last kill date and zone.
 - Marks **gankers**: players who kill you 3 times in one day, or who are 5 or more levels above you. Both limits can be changed.
 - Warns you in chat and puts a skull over their head when someone from the note is nearby.
-- Crosses a name out when you kill them, or when your group does in the open world, with an on-screen banner and a sound.
+- Crosses a name out when you kill them, help kill them, or when your group does in the open world, with an on-screen banner and a sound.
 - **Titles:** killers rise from Nuisance (2 kills) to Menace (4), Nemesis (6) and Archenemy (10).
 - **Last words:** write your own note on a killer. You see it the next time they are near.
 
 ### Rivalries and statistics
-- **Statistics:** kills and deaths per player, with open world and battlegrounds/arenas counted separately.
+- **Statistics:** kills, assists and deaths per player, with open world and battlegrounds/arenas counted separately.
 - **Rivalry card:** click a player in the window to see the score between you, where and with what they usually kill you, and how often you crossed them out.
 - **Avenged:** every name you crossed out, when, and how long revenge took.
 - **Kill streaks:** announced at 3, 5, 7 and 10 kills without dying, then every 5. Killing someone who killed you 3 or more times in a row is a **Shutdown**.
 - **NPCs:** deaths per creature and per instance, with awards for the worst of them.
+
+### The window
+- **Search:** type a name, zone or anything else shown in the list.
+- **Sorting:** click a column title to sort by it, and click again to reverse.
+- **Show all characters:** adds up the records of all your characters.
+
+### Your other characters
+Each character keeps its own records, but they work together: you are also warned about players in your other characters' DeathNotes, and killing one crosses them out there too. You can turn this off in the options.
 
 ### Friends and bounties
 Link with friends who also use DeathNote. Both sides have to agree.
@@ -43,6 +51,7 @@ To link, target your friend and click **Link target** in the Friends tab, or typ
 | Command | What it does |
 |---|---|
 | `/dn` | Open or close the window |
+| `/dn options` | Open the options |
 | `/dn add` | Add your target by hand |
 | `/dn remove First Last` | Remove a name by hand |
 | `/dn note Text` | Set last words for your target, or for whoever killed you last. No text removes them |
@@ -54,6 +63,15 @@ To link, target your friend and click **Link target** in the Friends tab, or typ
 | `/dn sound` | Turn the revenge sound on or off |
 | `/dn recap` | Print the raw data of your last death, for bug reports |
 | `/dn help` | List the commands |
+
+## Options
+
+Open them with the **Options** button in the window, `/dn options`, or the game's own Options > AddOns > DeathNote. They apply to all your characters. You can change:
+
+- what counts as ganking
+- whether assists cross a name out, and whether to hunt for your other characters
+- the skull and its size, the banner, the sound and the minimap button
+- which chat messages you see. Kills, deaths and streaks are quiet in battlegrounds and arenas unless you turn that off. They are still recorded.
 
 ## What linked friends can see
 
@@ -69,11 +87,13 @@ Linking shares the following with that friend, and nobody else:
 ## Good to know
 
 - **The skull is only visible to you.** The game does not let addons set real raid markers.
-- **Only your own killing blows** count in Statistics, streaks and the leaderboard.
+- **Kills** are killing blows by you, your pet, or your totems and guardians. Only these count for streaks and the leaderboard.
+- **Assists** are players you were fighting, or got an honorable kill for, when someone else landed the killing blow. A hunter only counts with an honorable kill, because they may be feigning death.
 - **Indirect deaths:** if a pet, a fall or your own spell finishes you, the player who did the most damage to you gets the blame.
 - **Hidden names:** the game can hide names in battlegrounds, arenas and dungeons. DeathNote tries again afterwards. Battleground and arena kills or deaths that stay hidden are counted as "Names hidden by the game".
 - **Offline friends:** gank news waits up to 7 days and is delivered when you are both online.
-- **Per character:** records and links belong to one character.
+- **Links are per character:** link again on your other characters.
+- **After updating from 1.2 or older,** log in once on each character so its records are included.
 - **Trial accounts** cannot send addon messages, so linking does not work for them.
 
 ## Reporting a problem

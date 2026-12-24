@@ -4,7 +4,7 @@ local _, ns = ...
 local button
 
 local function Place()
-    local angle = math.rad(ns.db.minimapAngle)
+    local angle = math.rad(ns.opt.minimapAngle)
     local radius = Minimap:GetWidth() / 2 + 5
     button:ClearAllPoints()
     button:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
@@ -14,7 +14,7 @@ local function FollowCursor()
     local x, y = GetCursorPosition()
     local scale = Minimap:GetEffectiveScale()
     local centerX, centerY = Minimap:GetCenter()
-    ns.db.minimapAngle = math.deg(math.atan2(y / scale - centerY, x / scale - centerX)) % 360
+    ns.opt.minimapAngle = math.deg(math.atan2(y / scale - centerY, x / scale - centerX)) % 360
     Place()
 end
 
@@ -58,11 +58,15 @@ function ns.StartMinimap()
     end)
     button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
     Place()
-    button:SetShown(not ns.db.minimapHidden)
+    ns.UpdateMinimap()
+end
+
+function ns.UpdateMinimap()
+    button:SetShown(ns.opt.minimap)
 end
 
 function ns.ToggleMinimap()
-    ns.db.minimapHidden = not ns.db.minimapHidden
-    button:SetShown(not ns.db.minimapHidden)
-    ns.Print(ns.db.minimapHidden and "Minimap button hidden." or "Minimap button shown.")
+    ns.opt.minimap = not ns.opt.minimap
+    ns.UpdateMinimap()
+    ns.Print(ns.opt.minimap and "Minimap button shown." or "Minimap button hidden.")
 end

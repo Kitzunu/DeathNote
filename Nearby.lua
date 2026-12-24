@@ -6,7 +6,8 @@ local Clean = ns.Clean
 
 local ALERT_GAP = 60 -- seconds out of sight before a player is announced again
 
-ns.seenLevel = {}      -- [guid] = last level seen on an enemy player
+ns.seenLevel = {}      -- [guid] = last level seen on a player
+ns.seenGUID = {}       -- [full name] = guid of a player seen this session
 local lastSeen = {}    -- [note key] = GetTime()
 local plateUnits = {}  -- [nameplate unit] = true
 local markers = {}     -- [nameplate unit] = marker frame
@@ -23,6 +24,7 @@ function ns.ReadUnit(unit)
     who.class = Clean(class)
     local level = Clean(UnitLevel(unit))
     if level and level ~= 0 then who.level = level end
+    if who.guid and who.name then ns.seenGUID[who.name] = who.guid end
     if who.guid and who.level then ns.seenLevel[who.guid] = who.level end
     return who
 end
@@ -65,11 +67,13 @@ end
 -- The most wanted player gets a bigger, golden skull.
 local function Style(marker, label, wanted)
     marker.text:SetText(label)
-    marker:SetSize(wanted and 54 or 40, wanted and 54 or 40)
+    local size = ns.opt.markerSize * (wanted and 1.35 or 1)
+    marker:SetSize(size, size)
     marker.icon:SetVertexColor(1, wanted and 0.75 or 1, wanted and 0.2 or 1)
 end
 
 local function ShowMarker(unit, rec)
+    if not ns.opt.markers then return HideMarker(unit) end
     local wanted = ns.db.note[ns.db.mostWanted] == rec
     local title = ns.Title(rec)
     local label = wanted and "MOST WANTED" or rec.bounties and "BOUNTY"
@@ -90,13 +94,13 @@ end
 local function Check(unit)
     local who = ns.ReadUnit(unit)
     if who then ns.ReportSighting(who) end
-    local key = who and ns.FindKey(ns.db.note, who.guid, who.name)
+    local rec, key, alt
+    if who then rec, key, alt = ns.FindHunted(who.guid, who.name) end
     if plateUnits[unit] then
-        if key then ShowMarker(unit, ns.db.note[key]) else HideMarker(unit) end
+        if key then ShowMarker(unit, rec) else HideMarker(unit) end
     end
     if not key then return end
 
-    local rec = ns.db.note[key]
     rec.name, rec.class = who.name or rec.name, who.class or rec.class
     rec.level = who.level or rec.level
 
@@ -105,8 +109,9 @@ local function Check(unit)
     if seen and now - seen < ALERT_GAP then return end
     local title = ns.Title(rec)
     local gank, bounty = ns.GankText(rec), ns.BountyText(rec)
-    ns.Print(("|cffff4040WARNING:|r %s%s (level %s) from your DeathNote is nearby! Killed you %d time(s).%s%s%s"):format(
-        ns.Describe(rec), title and (" the " .. title) or "", ns.LevelText(rec.level), rec.kills or 0,
+    ns.Say("Nearby", ("|cffff4040WARNING:|r %s%s (level %s) from %s DeathNote is nearby! Killed %s %d time(s).%s%s%s"):format(
+        ns.Describe(rec), title and (" the " .. title) or "", ns.LevelText(rec.level),
+        alt and ((alt.character or "your alt") .. "'s") or "your", alt and "them" or "you", rec.kills or 0,
         gank and (" |cffff4040GANKER: " .. gank .. "|r") or "",
         bounty and (" |cffffd100BOUNTY: avenge " .. bounty .. "!|r") or "",
         rec.words and (" Last words: \"" .. rec.words .. "\"") or ""))
@@ -115,9 +120,9 @@ end
 function ns.RefreshMarkers()
     for unit in pairs(plateUnits) do
         local who = ns.ReadUnit(unit)
-        local key = who and ns.FindKey(ns.db.note, who.guid, who.name)
-        if key then
-            ShowMarker(unit, ns.db.note[key])
+        local rec = who and ns.FindHunted(who.guid, who.name)
+        if rec then
+            ShowMarker(unit, rec)
         else
             HideMarker(unit)
         end
@@ -134,7 +139,6 @@ function ns.StartNearby()
     local frame = CreateFrame("Frame")
     frame:RegisterEvent("NAME_PLATE_UNIT_ADDED")
     frame:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
-    frame:RegisterEvent("PLAYER_LOGIN")
     for event in pairs(UNIT_EVENTS) do frame:RegisterEvent(event) end
     frame:SetScript("OnEvent", function(_, event, unit)
         if event == "NAME_PLATE_UNIT_ADDED" then
@@ -143,16 +147,16 @@ function ns.StartNearby()
         elseif event == "NAME_PLATE_UNIT_REMOVED" then
             -- Being in view until now counts as seen, so a flickering plate stays quiet.
             local who = markers[unit] and ns.ReadUnit(unit)
-            local key = who and ns.FindKey(ns.db.note, who.guid, who.name)
+            local _, key
+            if who then _, key = ns.FindHunted(who.guid, who.name) end
             if key then lastSeen[key] = GetTime() end
             plateUnits[unit] = nil
             HideMarker(unit)
-        elseif event == "PLAYER_LOGIN" then
-            if not C_CVar.GetCVarBool("nameplateShowEnemies") then
-                ns.Print("Enemy nameplates are off. Turn them on (default key: V) to get nearby warnings and markers.")
-            end
         else
             Check(UNIT_EVENTS[event])
         end
     end)
+    if not C_CVar.GetCVarBool("nameplateShowEnemies") then
+        ns.Print("Enemy nameplates are off. Turn them on (default key: V) to get nearby warnings and markers.")
+    end
 end

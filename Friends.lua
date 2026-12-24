@@ -99,15 +99,15 @@ local function Flush(onlyTo)
     end
 end
 
-local function Queue(to, kind, about, ...)
+local function Queue(db, to, kind, about, ...)
     -- Newer news about the same player replaces what is still waiting.
-    for i = #ns.db.outbox, 1, -1 do
-        local item = ns.db.outbox[i]
-        if item.to == to and item.about == about then table.remove(ns.db.outbox, i) end
+    for i = #db.outbox, 1, -1 do
+        local item = db.outbox[i]
+        if item.to == to and item.about == about then table.remove(db.outbox, i) end
     end
-    ns.db.seq = ns.db.seq + 1
-    local id = time() .. "-" .. ns.db.seq
-    table.insert(ns.db.outbox, { to = to, about = about, id = id, time = time(), msg = { kind, id, ... } })
+    db.seq = db.seq + 1
+    local id = time() .. "-" .. db.seq
+    table.insert(db.outbox, { to = to, about = about, id = id, time = time(), msg = { kind, id, ... } })
 end
 
 ---------------------------------------------------------------------------
@@ -145,27 +145,36 @@ function ns.ShareGank(rec, key)
     for _, link in pairs(ns.db.links) do
         if link.status == "linked" then
             rec.shared = true
-            Queue(link.name, "G", rec.name, RealGUID(key), rec.name, rec.class or "", rec.level or 0,
+            Queue(ns.db, link.name, "G", rec.name, RealGUID(key), rec.name, rec.class or "", rec.level or 0,
                 rec.kills, ns.GankText(rec) or "", Safe(rec.zone, 40) or "", rec.lastKill)
         end
     end
     Flush()
 end
 
--- An entry left your note. killer: who did it, or nil when removed by hand.
--- credit: "me" or "group" when the kill was yours or your group's.
-function ns.ShareStruck(rec, key, credit, killer)
-    if not rec.name then return end
-    for id, link in pairs(ns.db.links) do
+-- An entry left a character's note: queue the news for that character's friends.
+-- killer: who did it, or nil when removed by hand. Returns the friends whose bounty was claimed.
+function ns.QueueStruck(db, rec, key, killer)
+    local claimed = {}
+    if not rec.name then return claimed end
+    for id, link in pairs(db.links) do
         local bounty = rec.bounties and rec.bounties[id]
         if link.status == "linked" and (bounty or rec.shared) then
-            local claimed = bounty and killer
-            Queue(link.name, "D", rec.name, RealGUID(key), rec.name, claimed and 1 or 0,
-                credit and "" or killer or "")
-            if claimed and credit then
-                if credit == "me" then CountClaim() end
-                ns.Print(("|cffffd100Bounty claimed!|r You avenged %s."):format(link.name))
-            end
+            if bounty and killer then claimed[#claimed + 1] = link.name end
+            Queue(db, link.name, "D", rec.name, RealGUID(key), rec.name, bounty and killer and 1 or 0, killer or "")
+        end
+    end
+    return claimed
+end
+
+-- credit: "me" or "group" when the kill was yours or your group's.
+function ns.ShareStruck(rec, key, credit, killer)
+    -- "you" means the sender to the friend who reads it, so it is left out.
+    local claimed = ns.QueueStruck(ns.db, rec, key, killer and (credit and "" or killer))
+    if credit then
+        for _, name in ipairs(claimed) do
+            if credit == "me" then CountClaim() end
+            ns.Say("Friends", ("|cffffd100Bounty claimed!|r You avenged %s."):format(name))
         end
     end
     Flush()
@@ -193,7 +202,7 @@ local function OnFriendGanked(link, guid, name, class, level, kills, gank, zone,
     rec.bounties[link.name:lower()] = { name = link.name, kills = kills or 1, time = when or time() }
 
     gank = Safe(gank, 60)
-    ns.Print(("|cffff4040%s was ganked|r by %s (level %s) in %s%s. |cffffd100A bounty was placed in your DeathNote: avenge %s!|r")
+    ns.Say("Friends", ("|cffff4040%s was ganked|r by %s (level %s) in %s%s. |cffffd100A bounty was placed in your DeathNote: avenge %s!|r")
         :format(link.name, ns.Describe(rec), ns.LevelText(rec.level), zone,
             gank and (" (" .. gank .. ")") or "", link.name))
     ns.Changed()
@@ -205,7 +214,7 @@ local function OnFriendStruck(link, guid, name, claimed, killer)
     if not key then return end
     local rec = ns.db.note[key]
     if ClearBounty(key, link.name) then
-        ns.Print(("The bounty on %s for %s is closed."):format(ns.Describe(rec), link.name))
+        ns.Say("Friends", ("The bounty on %s for %s is closed."):format(ns.Describe(rec), link.name))
     end
     -- Only counts as revenge for you if you asked for it by sharing the gank.
     if claimed == "1" and rec.shared and ns.db.note[key] then

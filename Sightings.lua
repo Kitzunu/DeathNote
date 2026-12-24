@@ -98,7 +98,7 @@ function ns.OnSighting(link, guid, level, zone, coordinates)
     level = tonumber(level)
     if level and level ~= 0 then rec.level = level end
     coordinates = coordinates and coordinates:match("^%d+, %d+$")
-    ns.Print(("|cffff8000SIGHTING:|r %s sees %s (level %s) in %s%s!"):format(link.name, ns.Describe(rec),
+    ns.Say("Sightings", ("|cffff8000SIGHTING:|r %s sees %s (level %s) in %s%s!"):format(link.name, ns.Describe(rec),
         ns.LevelText(rec.level), ns.Safe(zone) or "an unknown place",
         coordinates and (" near " .. coordinates) or ""))
 end

@@ -18,13 +18,14 @@ function ns.Duration(seconds)
 end
 
 local function Lines(who)
-    local statsKey = ns.FindKey(ns.db.stats, who.guid, who.name)
-    local stats = statsKey and ns.db.stats[statsKey] or {}
-    local noteKey = ns.FindKey(ns.db.note, who.guid, who.name)
-    local note = noteKey and ns.db.note[noteKey]
+    local view = ns.View()
+    local statsKey = ns.FindKey(view.stats, who.guid, who.name)
+    local stats = statsKey and view.stats[statsKey] or {}
+    local noteKey = ns.FindKey(view.note, who.guid, who.name)
+    local note = noteKey and view.note[noteKey]
 
     local avenged, last = 0, nil
-    for _, entry in ipairs(ns.db.avenged) do -- newest first
+    for _, entry in ipairs(view.avenged) do -- newest first
         if entry.key == who.guid or (entry.name and entry.name == who.name) then
             avenged = avenged + 1
             last = last or entry
@@ -38,13 +39,14 @@ local function Lines(who)
         ("Score: |cff40ff40%d|r - |cffff4040%d|r   (%s)"):format(kills, deaths, verdict),
         ("World: %d - %d     BG/arena: %d - %d"):format(stats.worldKills or 0, stats.worldDeaths or 0,
             stats.pvpKills or 0, stats.pvpDeaths or 0),
+        ("Assists: %d"):format((stats.worldAssists or 0) + (stats.pvpAssists or 0)),
         "Usually kills you in: " .. Favourite(stats.zones),
         "Usually kills you with: " .. Favourite(stats.spells),
         ("Crossed out: %d time(s)%s"):format(avenged, last and (", last on " .. date("%Y-%m-%d", last.time)) or ""),
     }
     if note then
         local title, gank, bounty = ns.Title(note), ns.GankText(note), ns.BountyText(note)
-        lines[#lines + 1] = "|cffff4040In your DeathNote|r" .. (title and (" as " .. title) or "")
+        lines[#lines + 1] = "|cffff4040In " .. (ns.viewAll and "a" or "your") .. " DeathNote|r" .. (title and (" as " .. title) or "")
             .. (ns.db.mostWanted == noteKey and " |cffffd100(MOST WANTED)|r" or "")
         if gank then lines[#lines + 1] = "Ganked you: " .. gank end
         if bounty then lines[#lines + 1] = "|cffffd100Bounty for: " .. bounty .. "|r" end
@@ -59,9 +61,11 @@ local function Fill()
     card.level:SetText("Level " .. ns.LevelText(level))
     card.body:SetText(table.concat(lines, "\n"))
     card.noteKey = noteKey
-    card.wordsLabel:SetShown(note ~= nil)
-    card.words:SetShown(note ~= nil)
-    card.save:SetShown(note ~= nil)
+    -- Last words belong to this character's own note.
+    local own = noteKey ~= nil and ns.db.note[noteKey] ~= nil
+    card.wordsLabel:SetShown(own)
+    card.words:SetShown(own)
+    card.save:SetShown(own)
 end
 
 local function SaveWords()
@@ -72,7 +76,7 @@ end
 local function CreateCard()
     card = CreateFrame("Frame", "DeathNoteCard", UIParent)
     card:Hide()
-    card:SetSize(400, 290)
+    card:SetSize(400, 310)
     card:SetPoint("CENTER")
     card:SetFrameStrata("DIALOG")
     card:SetClampedToScreen(true)

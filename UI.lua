@@ -24,6 +24,8 @@ end
 
 -- Each tab: columns { title, width }, and Rows() giving one list of texts per row.
 -- A row with a person opens that player's rivalry card when clicked.
+-- Rows are sorted by the text shown, unless row.sort holds a better value for that column.
+-- row.pinned rows stay on top of their row.group; a pinned total is hidden while searching.
 local TABS = {
     {
         title = "Death Note",
@@ -32,43 +34,56 @@ local TABS = {
             { "Last kill", 120 }, { "Ganked you", 140 }, { "Zone", 95 },
             { "Bounty for", 105 }, { "Title", 90 } },
         Rows = function()
-            return Sorted(ns.db.note, function(r)
+            local view = ns.View()
+            return Sorted(view.note, function(r)
                 local latest = r.lastKill or 0
                 for _, bounty in pairs(r.bounties or {}) do latest = math.max(latest, bounty.time) end
                 return latest
             end, function(r, key)
                 local title = key == ns.db.mostWanted and "|cffffd100Most wanted|r" or ns.Title(r) or "-"
                 local first, last = ns.SplitName(r.name)
+                local level = r.level and (r.level < 0 and 999 or r.level) or 0
                 local gank, bounty = ns.GankText(r), ns.BountyText(r)
                 return { first, last, ns.LevelText(r.level), r.kills or 0, When(r.lastKill),
                     gank and ("|cffff4040" .. gank .. "|r") or "No", r.zone or "-",
                     bounty and ("|cffffd100" .. bounty .. "|r") or "-",
-                    title, person = Person(key, r) }
+                    title, person = Person(key, r),
+                    sort = { [3] = level, [6] = (r.campKills or 0) + (r.levelGap and math.abs(r.levelGap) or 0),
+                        [9] = key == ns.db.mostWanted and 1e6 or r.kills or 0 } }
             end)
         end,
     },
     {
         title = "Statistics",
         empty = "No player kills or deaths recorded yet.",
-        columns = { { "Player", 190 }, { "World kills", 90 }, { "World deaths", 90 },
-            { "BG/arena kills", 100 }, { "BG/arena deaths", 105 }, { "Last", 120 } },
+        columns = { { "Player", 190 }, { "World kills", 85 }, { "World assists", 90 }, { "World deaths", 90 },
+            { "BG kills", 75 }, { "BG assists", 80 }, { "BG deaths", 80 }, { "Last", 130 } },
         Rows = function()
-            local total = { worldKills = 0, worldDeaths = 0,
-                pvpKills = ns.db.unidentified.kills, pvpDeaths = ns.db.unidentified.deaths }
-            local rows = Sorted(ns.db.stats, function(r)
-                return r.worldKills + r.worldDeaths + r.pvpKills + r.pvpDeaths
+            local view = ns.View()
+            local hidden = view.unidentified
+            local total = { worldKills = 0, worldAssists = 0, worldDeaths = 0,
+                pvpKills = hidden.kills, pvpAssists = 0, pvpDeaths = hidden.deaths }
+            local rows = Sorted(view.stats, function(r)
+                local sum = 0
+                for _, field in ipairs(ns.STAT_FIELDS) do sum = sum + (r[field] or 0) end
+                return sum
             end, function(r, key)
-                for field in pairs(total) do total[field] = total[field] + r[field] end
-                return { ns.Describe(r), r.worldKills, r.worldDeaths, r.pvpKills, r.pvpDeaths, When(r.last),
-                    person = Person(key, r) }
+                local row = { ns.Describe(r), person = Person(key, r) }
+                for i, field in ipairs(ns.STAT_FIELDS) do
+                    row[i + 1] = r[field] or 0
+                    total[field] = total[field] + row[i + 1]
+                end
+                row[8] = When(r.last)
+                return row
             end)
-            local hidden = ns.db.unidentified
             if hidden.kills + hidden.deaths > 0 then
-                rows[#rows + 1] = { "|cff999999Names hidden by the game|r", 0, 0, hidden.kills, hidden.deaths, "-" }
+                rows[#rows + 1] = { "|cff999999Names hidden by the game|r", 0, 0, 0,
+                    hidden.kills, 0, hidden.deaths, "-" }
             end
             if #rows > 0 then
-                table.insert(rows, 1, { "|cffffd100Total|r", total.worldKills, total.worldDeaths,
-                    total.pvpKills, total.pvpDeaths, "" })
+                table.insert(rows, 1, { "|cffffd100Total|r", total.worldKills, total.worldAssists,
+                    total.worldDeaths, total.pvpKills, total.pvpAssists, total.pvpDeaths, "",
+                    pinned = true, total = true })
             end
             return rows
         end,
@@ -80,10 +95,12 @@ local TABS = {
             { "Revenge took", 95 }, { "Killed by", 110 }, { "Zone", 110 }, { "Bounty for", 100 } },
         Rows = function()
             local rows = {}
-            for i, r in ipairs(ns.db.avenged) do -- newest first
+            for i, r in ipairs(ns.View().avenged) do -- newest first
                 rows[i] = { ns.Describe(r), ns.LevelText(r.level), r.kills, When(r.time),
                     r.since and ns.Duration(r.time - r.since) or "-", r.by, r.zone or "-", r.bounty or "-",
-                    person = Person(r.key, r) }
+                    person = Person(r.key, r),
+                    sort = { [2] = r.level and (r.level < 0 and 999 or r.level) or 0,
+                        [5] = r.since and r.time - r.since or -1 } }
             end
             return rows
         end,
@@ -94,17 +111,18 @@ local TABS = {
         columns = { { "Name", 250 }, { "Deaths", 70 }, { "Last death", 140 }, { "Zone", 180 },
             { "Award", 180 } },
         Rows = function()
-            local rows = {}
+            local rows, group, view = {}, 0, ns.View()
             local function Section(title, tbl, award)
+                group = group + 1
                 if not next(tbl) then return end
-                rows[#rows + 1] = { "|cffffd100" .. title .. "|r", "", "", "", "" }
+                rows[#rows + 1] = { "|cffffd100" .. title .. "|r", "", "", "", "", pinned = true, group = group }
                 for _, row in ipairs(Sorted(tbl, function(r) return r.deaths end, function(r, name)
                     return { name, r.deaths, When(r.last), r.zone or "",
-                        (award(r.deaths)) or "" }
+                        (award(r.deaths)) or "", group = group }
                 end)) do rows[#rows + 1] = row end
             end
-            Section("Instances", ns.db.instances, ns.InstanceAward)
-            Section("Creatures", ns.db.creatures, ns.CreatureAward)
+            Section("Instances", view.instances, ns.InstanceAward)
+            Section("Creatures", view.creatures, ns.CreatureAward)
             return rows
         end,
     },
@@ -146,6 +164,71 @@ local FRIENDS_TAB = #TABS
 local window
 local current = 1
 
+---------------------------------------------------------------------------
+-- Search and sorting
+---------------------------------------------------------------------------
+
+local search = ""
+local sorting = {} -- [tab index] = { column, descending }
+
+local function Plain(value)
+    return (tostring(value):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):lower())
+end
+
+local function SortValue(row, column)
+    local value = row.sort and row.sort[column]
+    if value == nil then value = row[column] end
+    return type(value) == "number" and value or Plain(value)
+end
+
+local function Matches(row)
+    for _, value in ipairs(row) do
+        if Plain(value):find(search, 1, true) then return true end
+    end
+    -- First and last name are separate columns, but are typed as one.
+    return row.person ~= nil and row.person.name ~= nil and Plain(row.person.name):find(search, 1, true) ~= nil
+end
+
+local function Filter(rows)
+    if search == "" then return rows end
+    local found, groups = {}, {}
+    for _, row in ipairs(rows) do
+        if not row.pinned and Matches(row) then groups[row.group or 1] = true end
+    end
+    for _, row in ipairs(rows) do
+        if row.pinned then
+            if not row.total and groups[row.group or 1] then found[#found + 1] = row end
+        elseif Matches(row) then
+            found[#found + 1] = row
+        end
+    end
+    return found
+end
+
+local function SortRows(rows, order)
+    if not order then return rows end
+    local place = {}
+    for i, row in ipairs(rows) do place[row] = i end
+    table.sort(rows, function(a, b)
+        local groupA, groupB = a.group or 1, b.group or 1
+        if groupA ~= groupB then return groupA < groupB end
+        if a.pinned ~= b.pinned then return a.pinned == true end
+        local x, y = SortValue(a, order.column), SortValue(b, order.column)
+        if type(x) ~= type(y) then -- a "-" among numbers counts as the lowest
+            x, y = type(x) == "number" and 1 or 0, type(y) == "number" and 1 or 0
+        end
+        if x ~= y then
+            if order.descending then return x > y end
+            return x < y
+        end
+        return place[a] < place[b]
+    end)
+    return rows
+end
+
+local ARROW_DOWN = " |TInterface\\Buttons\\UI-SortArrow:8:8:0:0:16:16:0:9:0:16|t"
+local ARROW_UP = " |TInterface\\Buttons\\UI-SortArrow:8:8:0:0:16:16:0:9:16:0|t"
+
 local function MakeCells(parent, font)
     local cells = {}
     for i = 1, 9 do
@@ -174,7 +257,7 @@ end
 
 local function Update()
     local tab = TABS[current]
-    local data = tab.Rows()
+    local data = SortRows(Filter(tab.Rows()), sorting[current])
     FauxScrollFrame_Update(window.scroll, #data, ROWS, ROW_HEIGHT)
     local offset = FauxScrollFrame_GetOffset(window.scroll)
     for i, row in ipairs(window.rows) do
@@ -186,8 +269,40 @@ local function Update()
         end
     end
     window.empty:SetShown(#data == 0)
-    window.empty:SetText(tab.empty)
+    window.empty:SetText(search ~= "" and "Nothing found." or tab.empty)
+    for i, column in ipairs(tab.columns) do
+        local order = sorting[current]
+        window.header.cells[i]:SetText(column[1]
+            .. (order and order.column == i and (order.descending and ARROW_DOWN or ARROW_UP) or ""))
+    end
+    window.characters:SetText(ns.viewAll and "Show this character" or "Show all characters")
+    window.characters:SetShown(current ~= FRIENDS_TAB)
     window.linkButton:SetShown(current == FRIENDS_TAB)
+end
+
+local function ScrollToTop()
+    FauxScrollFrame_SetOffset(window.scroll, 0)
+    window.scroll:SetVerticalScroll(0)
+end
+
+-- First click: names from A to Z, numbers and dates from the highest. Second click: reversed.
+local function SortBy(column)
+    local order = sorting[current]
+    if order and order.column == column then
+        order.descending = not order.descending
+    else
+        local descending = false
+        for _, row in ipairs(TABS[current].Rows()) do
+            local value = SortValue(row, column)
+            if not row.pinned and value ~= "-" then
+                descending = type(value) == "number" or value:find("^%d%d%d%d%-") ~= nil
+                break
+            end
+        end
+        sorting[current] = { column = column, descending = descending }
+    end
+    ScrollToTop()
+    Update()
 end
 
 local function SelectTab(index)
@@ -195,10 +310,12 @@ local function SelectTab(index)
     local columns = TABS[index].columns
     for i, button in ipairs(window.tabs) do button:SetEnabled(i ~= index) end
     LayoutCells(window.header, window.header.cells, columns)
-    for i, column in ipairs(columns) do window.header.cells[i]:SetText(column[1]) end
+    for i, button in ipairs(window.header.buttons) do
+        button:SetShown(columns[i] ~= nil)
+        if columns[i] then button:SetAllPoints(window.header.cells[i]) end
+    end
     for _, row in ipairs(window.rows) do LayoutCells(row, row.cells, columns) end
-    FauxScrollFrame_SetOffset(window.scroll, 0)
-    window.scroll:SetVerticalScroll(0)
+    ScrollToTop()
     Update()
 end
 
@@ -254,6 +371,12 @@ local function CreateWindow()
     window.header:SetPoint("TOPLEFT", 14, -40)
     window.header:SetSize(WIDTH - 50, ROW_HEIGHT)
     window.header.cells = MakeCells(window.header, "GameFontNormalSmall")
+    window.header.buttons = {}
+    for i = 1, #window.header.cells do
+        local button = CreateFrame("Button", nil, window.header)
+        button:SetScript("OnClick", function() SortBy(i) end)
+        window.header.buttons[i] = button
+    end
 
     window.rows = {}
     for i = 1, ROWS do
@@ -287,6 +410,40 @@ local function CreateWindow()
     -- Clicks go to the rows, the mouse wheel to the scroll frame behind them.
     for _, row in ipairs(window.rows) do row:SetFrameLevel(window.scroll:GetFrameLevel() + 2) end
 
+    local label = window:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    label:SetPoint("BOTTOMLEFT", 14, 14)
+    label:SetText("Search")
+    window.search = CreateFrame("EditBox", nil, window, "InputBoxTemplate")
+    window.search:SetSize(200, 22)
+    window.search:SetPoint("BOTTOMLEFT", 66, 8)
+    window.search:SetAutoFocus(false)
+    window.search:SetMaxLetters(40)
+    window.search:SetScript("OnTextChanged", function(self)
+        search = (self:GetText() or ""):lower():match("^%s*(.-)%s*$")
+        ScrollToTop()
+        Update()
+    end)
+    window.search:SetScript("OnEnterPressed", window.search.ClearFocus)
+    window.search:SetScript("OnEscapePressed", function(self)
+        self:SetText("")
+        self:ClearFocus()
+    end)
+
+    window.characters = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
+    window.characters:SetSize(160, 22)
+    window.characters:SetPoint("BOTTOM", 0, 8)
+    window.characters:SetScript("OnClick", function()
+        ns.viewAll = not ns.viewAll
+        ScrollToTop()
+        ns.RefreshUI()
+    end)
+
+    local options = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
+    options:SetSize(90, 22)
+    options:SetPoint("BOTTOMRIGHT", -14, 8)
+    options:SetText("Options")
+    options:SetScript("OnClick", function() ns.OpenOptions() end)
+
     window.empty = window:CreateFontString(nil, "ARTWORK", "GameFontDisable")
     window.empty:SetPoint("CENTER")
 
@@ -310,8 +467,8 @@ end
 
 local function SetNumber(field, value, label)
     value = tonumber(value)
-    if value and value >= 1 then ns.db[field] = math.floor(value) end
-    ns.Print(label:format(ns.db[field]))
+    if value and value >= 1 then ns.opt[field] = math.floor(value) end
+    ns.Print(label:format(ns.opt[field]))
 end
 
 SLASH_DEATHNOTE1, SLASH_DEATHNOTE2 = "/dn", "/deathnote"
@@ -343,6 +500,8 @@ SlashCmdList.DEATHNOTE = function(input)
         ns.Print("No such name in the DeathNote. Use: /dn remove First Last")
     elseif command == "note" then
         ns.WordsCommand(rest)
+    elseif command == "options" then
+        ns.OpenOptions()
     elseif command == "sound" then
         ns.ToggleSound()
     elseif command == "link" then
@@ -358,7 +517,7 @@ SlashCmdList.DEATHNOTE = function(input)
     elseif command == "recap" then
         ns.DumpRecap()
     else
-        ns.Print("/dn - open window | /dn add - add your target | /dn remove First Last | "
+        ns.Print("/dn - open window | /dn options | /dn add - add your target | /dn remove First Last | "
             .. "/dn note Text - last words for your target or last killer | /dn sound | "
             .. "/dn link First Last | /dn unlink First Last | /dn minimap - show or hide the button | "
             .. "/dn gankkills N | /dn ganklevels N | /dn recap - show raw death data")
