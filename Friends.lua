@@ -245,6 +245,7 @@ end
 -- What a friend needs from you when you are both online.
 local function Greet(name)
     ShareScore(name)
+    ns.TellVersion(name)
     ns.SendWatchList(name)
     Flush(name)
 end
@@ -359,6 +360,8 @@ local function OnMessage(sender, text)
         ns.OnWatchList(sender:lower(), fields)
     elseif kind == "X" then
         ns.OnWatchRemoved(sender:lower(), a)
+    elseif kind == "Y" then
+        ns.HeardVersion(a)
     elseif kind == "N" then
         OnFriendKilled(link, a, b, c, d)
     elseif kind == "V" then

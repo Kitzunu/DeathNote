@@ -329,6 +329,7 @@ local function Update()
     end
     window.characters:SetText(ns.viewAll and "Show this character" or "Show all characters")
     window.characters:SetShown(not tab.own)
+    window.update:SetShown(ns.UpdateAvailable() ~= nil)
     window.linkButton:SetShown(current == FRIENDS_TAB)
 end
 
@@ -480,6 +481,12 @@ local function CreateWindow()
         ns.RefreshUI()
     end)
 
+    window.update = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
+    window.update:SetSize(76, 22)
+    window.update:SetPoint("BOTTOMLEFT", 280, 8)
+    window.update:SetText("Update!")
+    window.update:SetScript("OnClick", function() ns.ShowUpdate() end)
+
     local options = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
     options:SetSize(90, 22)
     options:SetPoint("BOTTOMRIGHT", -14, 8)
@@ -554,6 +561,8 @@ SlashCmdList.DEATHNOTE = function(input)
         ns.WordsCommand(rest)
     elseif command == "options" then
         ns.OpenOptions()
+    elseif command == "update" then
+        ns.ShowUpdate()
     elseif command == "poster" then
         ns.PosterCommand()
     elseif command == "week" then
@@ -575,7 +584,7 @@ SlashCmdList.DEATHNOTE = function(input)
     elseif command == "recap" then
         ns.DumpRecap()
     else
-        ns.Print("/dn - open window | /dn options | /dn week | /dn poster | /dn backup | /dn add - add your target | /dn remove First Last | "
+        ns.Print("/dn - open window | /dn options | /dn week | /dn poster | /dn backup | /dn update | /dn add - add your target | /dn remove First Last | "
             .. "/dn note Text - last words for your target or last killer | /dn sound | "
             .. "/dn link First Last | /dn unlink First Last | /dn minimap - show or hide the button | "
             .. "/dn gankkills N | /dn ganklevels N | /dn recap - show raw death data")

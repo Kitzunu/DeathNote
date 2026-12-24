@@ -4,8 +4,8 @@ A World of Warcraft addon for **WoW Forever** that remembers who killed you in t
 
 ## Install
 
-1. Download the repository (**Code > Download ZIP**) or clone it.
-2. Put it in `World of Warcraft\_forever_\Interface\AddOns\`. The folder must be named exactly `DeathNote`, so rename it if it is called something like `DeathNote-master`.
+1. Download `DeathNote-x.y.z.zip` from the [latest release](https://github.com/Kitzunu/DeathNote/releases/latest).
+2. Unpack it into `World of Warcraft\_forever_\Interface\AddOns\`, so that you get a folder named `DeathNote` there. When updating, replace the old folder. Your records are stored elsewhere and are kept.
 3. Restart the game and tick **DeathNote** under AddOns on the character screen.
 4. Turn on enemy nameplates (default key: `V`). Without them you are only warned about players you target, focus or mouse over.
 
@@ -64,6 +64,7 @@ To link, target your friend and click **Link target** in the Friends tab, or typ
 | `/dn options` | Open the options |
 | `/dn week` | Show the weekly recap |
 | `/dn poster` | Wanted poster of your target, or of whoever killed you last |
+| `/dn update` | Show the download link |
 | `/dn backup` | Export or import your records |
 | `/dn add` | Add your target by hand |
 | `/dn remove First Last` | Remove a name by hand |
@@ -88,6 +89,12 @@ Open them with the **Options** button in the window, `/dn options`, or the game'
 - the size of the skull, tooltips, the banner, the sound and the minimap button
 - which chat messages you see. Kills, deaths and streaks are quiet in battlegrounds and arenas unless you turn that off. They are still recorded.
 
+## Updates
+
+Addons cannot reach the internet, so DeathNote cannot look at GitHub by itself. Instead, copies of DeathNote tell each other their version through your guild, your group and your linked friends. When someone has a newer version, you are told in chat and an **Update!** button appears in the window.
+
+If nobody around you has the new version yet, you will not hear about it. To be sure, choose **Watch > Custom > Releases** on GitHub to get a notification for every release.
+
 ## Backup
 
 `/dn backup` turns the records of all your characters and your options into text. Press **Export**, copy the text with `Ctrl+C` and keep it in a file. To restore it, for example on a new PC, paste it in the same window and press **Import**.
@@ -96,12 +103,13 @@ Importing replaces the records of the characters in the backup. Characters that 
 
 ## What linked friends can see
 
-Linking shares the following with that friend, and nobody else:
+Linking shares the following with that friend:
 
 - the player IDs of up to 100 people in your DeathNote, so your friend's addon can recognise them
 - your open world deaths to players: the killer, their class and level, and the zone. For ganks also the time and how often they killed you
 - your zone and map position at the moment you see someone your friend is hunting
 - how many bounties you have claimed
+- your DeathNote version. Your guild and group can see this too
 
 `/dn unlink First Last` stops it.
 

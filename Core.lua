@@ -515,6 +515,7 @@ frame:SetScript("OnEvent", function(self, event, ...)
         ns.StartOptions()
         ns.StartTooltip()
         ns.StartTrophies()
+        ns.StartVersion()
     elseif event == "PLAYER_DEAD" then
         OnPlayerDead()
     elseif event == "PARTY_KILL" then

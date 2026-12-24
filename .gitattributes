@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Not part of the release zip
+.gitattributes export-ignore
