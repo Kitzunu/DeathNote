@@ -28,6 +28,15 @@ Open the window with the minimap button or `/dn`.
 - **Kill streaks:** announced at 3, 5, 7 and 10 kills without dying, then every 5. Killing someone who killed you 3 or more times in a row is a **Shutdown**.
 - **NPCs:** deaths per creature and per instance, with awards for the worst of them.
 
+- **Classes:** which class kills you most, and which you beat.
+- **Tooltips:** hover over a player to see your history with them.
+
+### Showing off
+- **Wanted poster:** a poster of a killer, made for screenshots. Open it from their rivalry card or with `/dn poster`.
+- **Weekly recap:** your kills, deaths, crossed out names and nemesis of the week. Last week's result is posted in chat when a new week starts.
+- **Achievements:** 16 to earn, such as Cold Revenge, Giant Slayer and Clean Slate. See the Trophies tab.
+- **Looks:** five window themes and four skulls to choose from in the options.
+
 ### The window
 - **Search:** type a name, zone or anything else shown in the list.
 - **Sorting:** click a column title to sort by it, and click again to reverse.
@@ -39,6 +48,7 @@ Each character keeps its own records, but they work together: you are also warne
 ### Friends and bounties
 Link with friends who also use DeathNote. Both sides have to agree.
 
+- **Death announcements:** when a player kills a linked friend in the open world, you are told in chat. Deaths in battlegrounds and arenas are not sent.
 - **Bounties:** when a linked friend is ganked, you are told, and the killer goes into your DeathNote with a bounty. Kill them and your friend hears about it.
 - **Shared sightings:** when a linked friend sees someone from your DeathNote, you are told where.
 - **Most wanted:** the player hunted by the most of you gets a golden skull.
@@ -52,6 +62,9 @@ To link, target your friend and click **Link target** in the Friends tab, or typ
 |---|---|
 | `/dn` | Open or close the window |
 | `/dn options` | Open the options |
+| `/dn week` | Show the weekly recap |
+| `/dn poster` | Wanted poster of your target, or of whoever killed you last |
+| `/dn backup` | Export or import your records |
 | `/dn add` | Add your target by hand |
 | `/dn remove First Last` | Remove a name by hand |
 | `/dn note Text` | Set last words for your target, or for whoever killed you last. No text removes them |
@@ -68,17 +81,25 @@ To link, target your friend and click **Link target** in the Friends tab, or typ
 
 Open them with the **Options** button in the window, `/dn options`, or the game's own Options > AddOns > DeathNote. They apply to all your characters. You can change:
 
+- the theme and the skull
 - what counts as ganking
+- whether friends are told about every death, or only about ganks
 - whether assists cross a name out, and whether to hunt for your other characters
-- the skull and its size, the banner, the sound and the minimap button
+- the size of the skull, tooltips, the banner, the sound and the minimap button
 - which chat messages you see. Kills, deaths and streaks are quiet in battlegrounds and arenas unless you turn that off. They are still recorded.
+
+## Backup
+
+`/dn backup` turns the records of all your characters and your options into text. Press **Export**, copy the text with `Ctrl+C` and keep it in a file. To restore it, for example on a new PC, paste it in the same window and press **Import**.
+
+Importing replaces the records of the characters in the backup. Characters that are not in it are kept. The text contains your character names, friends and everyone in your DeathNote, so think before you share it.
 
 ## What linked friends can see
 
 Linking shares the following with that friend, and nobody else:
 
 - the player IDs of up to 100 people in your DeathNote, so your friend's addon can recognise them
-- your ganks: the killer, their level, the zone and the time
+- your open world deaths to players: the killer, their class and level, and the zone. For ganks also the time and how often they killed you
 - your zone and map position at the moment you see someone your friend is hunting
 - how many bounties you have claimed
 

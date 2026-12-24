@@ -5,9 +5,10 @@ local DEFAULTS = {
     gankKills = 3, gankLevels = 5,
     crossOutOnAssist = true, huntForAlts = true,
     markers = true, markerSize = 40,
+    theme = 1, skull = 1, tooltip = true, shareDeaths = true,
     banner = true, sound = true, minimap = true, minimapAngle = 200,
     chatDeaths = true, chatKills = true, chatNearby = true, chatSightings = true,
-    chatFriends = true, chatNPCs = true, chatFun = true, quietPvP = true,
+    chatFriends = true, chatFriendDeaths = true, chatNPCs = true, chatFun = true, quietPvP = true,
 }
 
 function ns.InitOptions(account, oldCharacter)
@@ -27,7 +28,7 @@ function ns.InitOptions(account, oldCharacter)
     ns.opt = opt
 end
 
--- Event messages. Kinds: Deaths, Kills, Nearby, Sightings, Friends, NPCs, Fun.
+-- Event messages. Kinds: Deaths, Kills, Nearby, Sightings, Friends, FriendDeaths, NPCs, Fun.
 -- Replies to commands use ns.Print and are always shown.
 local LOUD_IN_PVP = { Nearby = true, Sightings = true, Friends = true }
 
@@ -65,6 +66,19 @@ function ns.StartOptions()
         Settings.CreateSlider(category, Setting(key, Settings.VarType.Number, name, onChange), options, tooltip)
     end
 
+    local function Dropdown(key, name, tooltip, choices, onChange)
+        local function Options()
+            local container = Settings.CreateControlTextContainer()
+            for i, choice in ipairs(choices) do container:Add(i, choice.name) end
+            return container:GetData()
+        end
+        Settings.CreateDropdown(category, Setting(key, Settings.VarType.Number, name, onChange), Options, tooltip)
+    end
+
+    Header("Looks")
+    Dropdown("theme", "Theme", "Colours of the DeathNote windows.", ns.THEMES, ns.ApplyTheme)
+    Dropdown("skull", "Skull", "The picture above their head and on wanted posters.", ns.SKULLS, ns.Changed)
+
     Header("Ganking")
     Slider("gankKills", "Kills in one day", "A player who kills you this many times in one day is a ganker.", 1, 10, 1)
     Slider("gankLevels", "Levels above you", "A player this many levels above you is a ganker.", 1, 20, 1)
@@ -76,7 +90,12 @@ function ns.StartOptions()
         "Also warn about players in the DeathNotes of your other characters, and cross them out there when you kill them.",
         ns.Changed)
 
+    Checkbox("shareDeaths", "Tell friends about every death",
+        "Linked friends are told when a player kills you in the open world. When this is off they only hear about ganks. "
+        .. "Deaths in battlegrounds and arenas are never sent.")
+
     Header("Alerts")
+    Checkbox("tooltip", "History on tooltips", "Show your history with a player on their tooltip.")
     Checkbox("markers", "Skull above their head", "Needs enemy nameplates.", ns.Changed)
     Slider("markerSize", "Skull size", "Size of the skull above their head.", 20, 80, 5, ns.Changed)
     Checkbox("banner", "Revenge banner", "Show a banner when a name is crossed out.")
@@ -89,8 +108,9 @@ function ns.StartOptions()
     Checkbox("chatNearby", "Nearby warnings", "Someone from your DeathNote is near you.")
     Checkbox("chatSightings", "Sightings by friends", "A linked friend sees someone from your DeathNote.")
     Checkbox("chatFriends", "Friends and bounties", "Friends who get ganked, and bounties that are claimed or closed.")
+    Checkbox("chatFriendDeaths", "Friends who die", "A linked friend is killed by a player, without being ganked.")
     Checkbox("chatNPCs", "Deaths to creatures and in instances", "Your deaths that no player caused.")
-    Checkbox("chatFun", "Titles, streaks and awards", "Titles, kill streaks, shutdowns, most wanted and awards.")
+    Checkbox("chatFun", "Titles, streaks and awards", "Titles, kill streaks, shutdowns, most wanted, awards, achievements and the weekly recap.")
     Checkbox("quietPvP", "Quiet in battlegrounds and arenas",
         "Hide messages about kills, deaths and streaks there. Everything is still recorded.")
 

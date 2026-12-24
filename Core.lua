@@ -144,11 +144,13 @@ local function RecordPlayerDeath(who, death)
     if death.spell then stats.spells[death.spell] = (stats.spells[death.spell] or 0) + 1 end
     if death.ctx == "pvp" then
         stats.pvpDeaths = stats.pvpDeaths + 1
+        ns.Track("deaths", stats)
         ns.Say("Deaths", ("%s killed you in %s. BG/arena record: %d kills, %d deaths."):format(
             ns.Describe(stats), death.zone, stats.pvpKills, stats.pvpDeaths))
         return ns.Changed()
     end
     stats.worldDeaths = stats.worldDeaths + 1
+    ns.Track("deaths", stats)
 
     local rec = ns.GetRecord(ns.db.note, who)
     local isNew = not rec.kills
@@ -177,7 +179,8 @@ local function RecordPlayerDeath(who, death)
     ns.AnnouncePromotion(rec)
     local key = ns.FindKey(ns.db.note, who.guid, rec.name)
     if isNew then ns.WatchAdded(key) end
-    if gank then ns.ShareGank(rec, key) end
+    -- Friends hear about every open world death; only ganks come with a bounty.
+    if gank then ns.ShareGank(rec, key) else ns.ShareDeath(rec) end
     ns.Changed()
 end
 
@@ -189,6 +192,7 @@ local function RecordCreatureDeath(name, death)
     rec.zone = death.zone
     ns.Say("NPCs", ("%s killed you in %s. Deaths to it: %d."):format(name, death.zone, rec.deaths))
     ns.AnnounceAward(name, rec.deaths, ns.CreatureAward(rec.deaths))
+    ns.Track("npcDeaths", rec)
     ns.Changed()
 end
 
@@ -230,6 +234,7 @@ function ns.Strike(guid, name, killer, credit)
     rec = rec or forAlt
     if not rec then return end
     ns.ShowRevenge(rec.name or "Unknown player")
+    if key then ns.Track("crossed", ns.db.avenged[1]) end
     ns.Changed()
 end
 
@@ -466,8 +471,9 @@ local function OnPartyKill(attacker, target)
     ns.Say("Kills", ("You killed %s. %s record: %d kills, %d deaths."):format(ns.Describe(stats),
         ctx == "pvp" and "BG/arena" or "World", stats[field],
         ctx == "pvp" and stats.pvpDeaths or stats.worldDeaths))
-    ns.OnKill(stats)
     ns.Strike(guid, stats.name, "you", "me")
+    ns.OnKill(stats)
+    ns.Track("kills", stats)
     ns.Changed()
 end
 
@@ -480,6 +486,7 @@ function ns.RecordAssist(who)
     stats.unanswered = 0
     local field = ctx == "pvp" and "pvpAssists" or "worldAssists"
     stats[field] = stats[field] + 1
+    ns.Track("assists", stats)
     ns.Say("Kills", ("You helped kill %s. Assists: %d."):format(ns.Describe(stats), stats[field]))
     if ns.opt.crossOutOnAssist then
         ns.Strike(who.guid, stats.name, "you and others", "group")
@@ -506,6 +513,8 @@ frame:SetScript("OnEvent", function(self, event, ...)
         ns.StartMinimap()
         ns.StartAssists()
         ns.StartOptions()
+        ns.StartTooltip()
+        ns.StartTrophies()
     elseif event == "PLAYER_DEAD" then
         OnPlayerDead()
     elseif event == "PARTY_KILL" then

@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: DeathNote
 ## Notes: Remembers who killed you in the open world, warns you when they are near, and crosses them out once avenged. /dn
-## Version: 1.3.0
+## Version: 1.4.0
 ## IconTexture: Interface\AddOns\DeathNote\Icon
 ## SavedVariables: DeathNoteAccountDB
 ## SavedVariablesPerCharacter: DeathNoteDB
@@ -9,12 +9,17 @@
 
 Core.lua
 Options.lua
+Theme.lua
 Characters.lua
 Fun.lua
+Trophies.lua
 Nearby.lua
 Assists.lua
 Friends.lua
 Sightings.lua
+Tooltip.lua
+Poster.lua
+Backup.lua
 Minimap.lua
 Card.lua
 UI.lua

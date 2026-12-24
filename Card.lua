@@ -60,7 +60,8 @@ local function Fill()
     card.title:SetText(ns.Describe({ name = current.name, class = current.class or stats.class }))
     card.level:SetText("Level " .. ns.LevelText(level))
     card.body:SetText(table.concat(lines, "\n"))
-    card.noteKey = noteKey
+    card.note, card.noteKey = note, noteKey
+    card.poster:SetShown(note ~= nil)
     -- Last words belong to this character's own note.
     local own = noteKey ~= nil and ns.db.note[noteKey] ~= nil
     card.wordsLabel:SetShown(own)
@@ -74,18 +75,7 @@ local function SaveWords()
 end
 
 local function CreateCard()
-    card = CreateFrame("Frame", "DeathNoteCard", UIParent)
-    card:Hide()
-    card:SetSize(400, 310)
-    card:SetPoint("CENTER")
-    card:SetFrameStrata("DIALOG")
-    card:SetClampedToScreen(true)
-    card:EnableMouse(true)
-    card:SetMovable(true)
-    card:RegisterForDrag("LeftButton")
-    card:SetScript("OnDragStart", card.StartMoving)
-    card:SetScript("OnDragStop", card.StopMovingOrSizing)
-    tinsert(UISpecialFrames, "DeathNoteCard")
+    card = ns.CreatePanel("DeathNoteCard", 400, 310)
     ns.PaintFrame(card)
 
     card.title = card:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
@@ -97,8 +87,11 @@ local function CreateCard()
     card.body:SetWidth(368)
     card.body:SetJustifyH("LEFT")
     card.body:SetSpacing(6)
-    local close = CreateFrame("Button", nil, card, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", -2, -2)
+    card.poster = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
+    card.poster:SetSize(110, 22)
+    card.poster:SetPoint("TOPRIGHT", -36, -8)
+    card.poster:SetText("Wanted poster")
+    card.poster:SetScript("OnClick", function() ns.ShowPoster(card.note, card.noteKey) end)
 
     card.wordsLabel = card:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     card.wordsLabel:SetPoint("BOTTOMLEFT", 16, 42)

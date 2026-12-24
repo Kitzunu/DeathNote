@@ -13,6 +13,8 @@ local function NewRecords(db)
     db.seq = db.seq or 0
     db.avenged = db.avenged or {}
     db.streak, db.bestStreak = db.streak or 0, db.bestStreak or 0
+    db.weeks = db.weeks or {}
+    db.trophies = db.trophies or {}
     db.claims = db.claims or { week = 0, count = 0, total = 0 }
     return db
 end

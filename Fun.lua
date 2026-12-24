@@ -55,6 +55,7 @@ function ns.OnKill(stats)
     if (stats.unanswered or 0) >= FARMED then
         ns.Say("Fun", ("|cffffd100Shutdown!|r %s had killed you %d times in a row."):format(
             ns.Describe(stats), stats.unanswered))
+        ns.Track("shutdown", stats)
     end
     stats.unanswered = 0
 
@@ -74,39 +75,60 @@ function ns.OnDeath()
 end
 
 ---------------------------------------------------------------------------
--- Revenge banner
+-- Banner, for revenge and achievements
 ---------------------------------------------------------------------------
 
 local HOLD, FADE = 3, 1.5
+local MAX_QUEUE = 4
 local banner
+local queue = {}
 
-function ns.ShowRevenge(name)
-    if ns.opt.sound then PlaySound(SOUNDKIT.UI_RAID_BOSS_DEFEATED) end
-    if not ns.opt.banner then return end
-    if not banner then
-        banner = CreateFrame("Frame", nil, UIParent)
-        banner:SetSize(800, 80)
-        banner:SetPoint("CENTER", 0, 220)
-        banner:SetFrameStrata("HIGH")
-        banner.name = banner:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-        banner.name:SetPoint("TOP")
-        banner.name:SetTextColor(0.85, 0.1, 0.15)
-        banner.text = banner:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        banner.text:SetPoint("TOP", banner.name, "BOTTOM", 0, -6)
-        banner.text:SetText("HAS BEEN CROSSED OUT")
-        banner:SetScript("OnUpdate", function(self, elapsed)
-            self.age = self.age + elapsed
-            if self.age >= HOLD + FADE then
-                self:Hide()
-            elseif self.age > HOLD then
-                self:SetAlpha(1 - (self.age - HOLD) / FADE)
-            end
-        end)
-    end
+local function NextBanner()
+    local item = table.remove(queue, 1)
+    if not item then return banner:Hide() end
     banner.age = 0
     banner:SetAlpha(1)
-    banner.name:SetText(name:upper())
+    banner.name:SetText(item.name)
+    banner.text:SetText(item.text)
     banner:Show()
+    if ns.opt.sound then PlaySound(SOUNDKIT.UI_RAID_BOSS_DEFEATED) end
+end
+
+local function CreateBanner()
+    banner = CreateFrame("Frame", nil, UIParent)
+    banner:Hide()
+    banner:SetSize(800, 80)
+    banner:SetPoint("CENTER", 0, 220)
+    banner:SetFrameStrata("HIGH")
+    banner.name = banner:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+    banner.name:SetPoint("TOP")
+    banner.name:SetTextColor(0.85, 0.1, 0.15)
+    banner.text = banner:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    banner.text:SetPoint("TOP", banner.name, "BOTTOM", 0, -6)
+    banner:SetScript("OnUpdate", function(self, elapsed)
+        self.age = self.age + elapsed
+        if self.age >= HOLD + FADE then
+            NextBanner()
+        elseif self.age > HOLD then
+            self:SetAlpha(1 - (self.age - HOLD) / FADE)
+        end
+    end)
+end
+
+-- One at a time; others wait their turn.
+function ns.ShowBanner(name, text)
+    if not ns.opt.banner then
+        if ns.opt.sound then PlaySound(SOUNDKIT.UI_RAID_BOSS_DEFEATED) end
+        return
+    end
+    if not banner then CreateBanner() end
+    if #queue >= MAX_QUEUE then return end
+    queue[#queue + 1] = { name = name:upper(), text = text }
+    if not banner:IsShown() then NextBanner() end
+end
+
+function ns.ShowRevenge(name)
+    ns.ShowBanner(name, "HAS BEEN CROSSED OUT")
 end
 
 function ns.ToggleSound()
@@ -128,8 +150,8 @@ function ns.SetWords(key, words)
     ns.Changed()
 end
 
--- /dn note: your target if they are in the note, otherwise whoever killed you last.
-function ns.WordsCommand(words)
+-- Your target if they are in the note, otherwise whoever killed you last.
+function ns.TargetOrLastKiller()
     local who = ns.ReadUnit("target")
     local key = who and ns.FindKey(ns.db.note, who.guid, who.name)
     if not key then
@@ -138,6 +160,11 @@ function ns.WordsCommand(words)
             if (rec.lastKill or 0) > latest then key, latest = k, rec.lastKill end
         end
     end
+    return key
+end
+
+function ns.WordsCommand(words)
+    local key = ns.TargetOrLastKiller()
     if not key then return ns.Print("There is nobody in the DeathNote to write about.") end
     ns.SetWords(key, words)
 end

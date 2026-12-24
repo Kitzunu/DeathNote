@@ -1,4 +1,4 @@
--- DeathNote window (/dn): Death Note, Statistics, Avenged, NPCs and Friends tabs.
+-- DeathNote window (/dn): one tab per list.
 local _, ns = ...
 
 local ROWS, ROW_HEIGHT, WIDTH = 16, 20, 900
@@ -89,6 +89,39 @@ local TABS = {
         end,
     },
     {
+        title = "Classes",
+        empty = "No player kills or deaths recorded yet.",
+        columns = { { "Class", 150 }, { "Players", 80 }, { "Your kills", 100 }, { "Assists", 90 },
+            { "Deaths to them", 120 }, { "Win rate", 90 }, { "Verdict", 200 } },
+        Rows = function()
+            local classes = {}
+            for _, r in pairs(ns.View().stats) do
+                local id = r.class or "?"
+                local c = classes[id] or { players = 0, kills = 0, assists = 0, deaths = 0 }
+                classes[id] = c
+                c.players = c.players + 1
+                c.kills = c.kills + (r.worldKills or 0) + (r.pvpKills or 0)
+                c.assists = c.assists + (r.worldAssists or 0) + (r.pvpAssists or 0)
+                c.deaths = c.deaths + (r.worldDeaths or 0) + (r.pvpDeaths or 0)
+            end
+            local mostKills, mostDeaths = 0, 0
+            for _, c in pairs(classes) do
+                mostKills, mostDeaths = math.max(mostKills, c.kills), math.max(mostDeaths, c.deaths)
+            end
+            return Sorted(classes, function(c) return c.kills + c.deaths end, function(c, id)
+                local class = id ~= "?" and id or nil
+                local fights = c.kills + c.deaths
+                local rate = fights > 0 and math.floor(100 * c.kills / fights + 0.5) or -1
+                local verdict = {}
+                if c.deaths > 0 and c.deaths == mostDeaths then verdict[#verdict + 1] = "|cffff4040Kills you most|r" end
+                if c.kills > 0 and c.kills == mostKills then verdict[#verdict + 1] = "|cff40ff40Favourite prey|r" end
+                return { ns.Describe({ name = ns.ClassName(class) or "Unknown", class = class }), c.players,
+                    c.kills, c.assists, c.deaths, rate >= 0 and (rate .. "%") or "-", table.concat(verdict, ", "),
+                    sort = { [6] = rate } }
+            end)
+        end,
+    },
+    {
         title = "Avenged",
         empty = "Nobody has been crossed out yet. Go get them.",
         columns = { { "Player", 190 }, { "Level", 50 }, { "Killed you", 70 }, { "Crossed out", 125 },
@@ -127,7 +160,26 @@ local TABS = {
         end,
     },
     {
+        title = "Trophies",
+        own = true, -- always about this character
+        empty = "",
+        columns = { { "Achievement", 190 }, { "How", 340 }, { "Progress", 100 }, { "Earned", 150 } },
+        Rows = function()
+            local rows = {}
+            for i, trophy in ipairs(ns.TROPHIES) do
+                local earned = ns.db.trophies[trophy.id]
+                local count = trophy.goal and math.min(trophy.goal, trophy.progress(ns.db)) or earned and 1 or 0
+                local goal = trophy.goal or 1
+                rows[i] = { (earned and "|cffffd100" or "|cff999999") .. trophy.name .. "|r", trophy.text,
+                    earned and "Done" or (count .. " / " .. goal), When(earned),
+                    sort = { [3] = earned and 1 or count / goal } }
+            end
+            return rows
+        end,
+    },
+    {
         title = "Friends",
+        own = true,
         empty = "No linked friends. Target a friend and click Link target, or type /dn link First Last.",
         columns = { { "Bounty hunter", 200 }, { "Status", 150 }, { "Open bounties", 100 },
             { "Avenged this week", 130 }, { "Avenged in total", 120 }, { "Title", 150 } },
@@ -276,7 +328,7 @@ local function Update()
             .. (order and order.column == i and (order.descending and ARROW_DOWN or ARROW_UP) or ""))
     end
     window.characters:SetText(ns.viewAll and "Show this character" or "Show all characters")
-    window.characters:SetShown(current ~= FRIENDS_TAB)
+    window.characters:SetShown(not tab.own)
     window.linkButton:SetShown(current == FRIENDS_TAB)
 end
 
@@ -319,16 +371,6 @@ local function SelectTab(index)
     Update()
 end
 
-function ns.PaintFrame(frame)
-    local border = frame:CreateTexture(nil, "BACKGROUND", nil, 0)
-    border:SetAllPoints()
-    border:SetColorTexture(0.45, 0.05, 0.08, 1)
-    local background = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
-    background:SetPoint("TOPLEFT", 1, -1)
-    background:SetPoint("BOTTOMRIGHT", -1, 1)
-    background:SetColorTexture(0.05, 0.05, 0.06, 0.96)
-end
-
 local function CreateWindow()
     window = CreateFrame("Frame", "DeathNoteFrame", UIParent)
     window:Hide()
@@ -354,8 +396,8 @@ local function CreateWindow()
     window.tabs = {}
     for i, tab in ipairs(TABS) do
         local button = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
-        button:SetSize(110, 22)
-        button:SetPoint("TOPLEFT", 130 + (i - 1) * 116, -9)
+        button:SetSize(96, 22)
+        button:SetPoint("TOPLEFT", 126 + (i - 1) * 100, -9)
         button:SetText(tab.title)
         button:SetScript("OnClick", function() SelectTab(i) end)
         window.tabs[i] = button
@@ -363,7 +405,7 @@ local function CreateWindow()
 
     window.linkButton = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
     window.linkButton:SetSize(110, 22)
-    window.linkButton:SetPoint("TOPRIGHT", -40, -9)
+    window.linkButton:SetPoint("BOTTOM", 0, 8)
     window.linkButton:SetText("Link target")
     window.linkButton:SetScript("OnClick", function() ns.LinkFriend("") end)
 
@@ -443,6 +485,16 @@ local function CreateWindow()
     options:SetPoint("BOTTOMRIGHT", -14, 8)
     options:SetText("Options")
     options:SetScript("OnClick", function() ns.OpenOptions() end)
+    local recap = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
+    recap:SetSize(90, 22)
+    recap:SetPoint("BOTTOMRIGHT", -110, 8)
+    recap:SetText("This week")
+    recap:SetScript("OnClick", function() ns.ShowRecap() end)
+    local backup = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
+    backup:SetSize(80, 22)
+    backup:SetPoint("BOTTOMRIGHT", -206, 8)
+    backup:SetText("Backup")
+    backup:SetScript("OnClick", function() ns.ShowBackup() end)
 
     window.empty = window:CreateFontString(nil, "ARTWORK", "GameFontDisable")
     window.empty:SetPoint("CENTER")
@@ -502,6 +554,12 @@ SlashCmdList.DEATHNOTE = function(input)
         ns.WordsCommand(rest)
     elseif command == "options" then
         ns.OpenOptions()
+    elseif command == "poster" then
+        ns.PosterCommand()
+    elseif command == "week" then
+        ns.ShowRecap()
+    elseif command == "backup" then
+        ns.ShowBackup()
     elseif command == "sound" then
         ns.ToggleSound()
     elseif command == "link" then
@@ -517,7 +575,7 @@ SlashCmdList.DEATHNOTE = function(input)
     elseif command == "recap" then
         ns.DumpRecap()
     else
-        ns.Print("/dn - open window | /dn options | /dn add - add your target | /dn remove First Last | "
+        ns.Print("/dn - open window | /dn options | /dn week | /dn poster | /dn backup | /dn add - add your target | /dn remove First Last | "
             .. "/dn note Text - last words for your target or last killer | /dn sound | "
             .. "/dn link First Last | /dn unlink First Last | /dn minimap - show or hide the button | "
             .. "/dn gankkills N | /dn ganklevels N | /dn recap - show raw death data")

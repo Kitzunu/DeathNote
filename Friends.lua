@@ -56,12 +56,12 @@ end
 ---------------------------------------------------------------------------
 
 -- Weeks start on Monday, UTC. The epoch was a Thursday.
-local function Week()
+function ns.Week()
     return math.floor((time() - 4 * 86400) / (7 * 86400))
 end
 
 function ns.WeekScore(claims)
-    return claims and claims.week == Week() and claims.count or 0
+    return claims and claims.week == ns.Week() and claims.count or 0
 end
 
 local function ShareScore(name)
@@ -73,8 +73,9 @@ end
 local function CountClaim()
     local claims = ns.db.claims
     claims.count = ns.WeekScore(claims) + 1
-    claims.week = Week()
+    claims.week = ns.Week()
     claims.total = claims.total + 1
+    ns.Track("claims", claims)
 end
 
 local function Score(text)
@@ -179,6 +180,20 @@ function ns.ShareStruck(rec, key, credit, killer)
     end
     Flush()
     if credit == "me" then ShareScore() end
+end
+
+-- You were killed, but not ganked: friends who are online are told, without a bounty.
+function ns.ShareDeath(rec)
+    if not ns.opt.shareDeaths or not rec.name then return end
+    ns.SendToPresent("N", rec.name, rec.class or "", rec.level or 0, Safe(rec.zone) or "")
+end
+
+local function OnFriendKilled(link, name, class, level, zone)
+    name, level = Safe(name), tonumber(level)
+    if not name then return end
+    local killer = ns.Describe({ name = name, class = RAID_CLASS_COLORS[class] and class or nil })
+    ns.Say("FriendDeaths", ("%s was killed by %s (level %s) in %s."):format(link.name, killer,
+        ns.LevelText(level ~= 0 and level or nil), Safe(zone) or "an unknown place"))
 end
 
 local function OnFriendGanked(link, guid, name, class, level, kills, gank, zone, when)
@@ -344,6 +359,8 @@ local function OnMessage(sender, text)
         ns.OnWatchList(sender:lower(), fields)
     elseif kind == "X" then
         ns.OnWatchRemoved(sender:lower(), a)
+    elseif kind == "N" then
+        OnFriendKilled(link, a, b, c, d)
     elseif kind == "V" then
         ns.OnSighting(link, a, b, c, d)
     elseif kind == "K" then
